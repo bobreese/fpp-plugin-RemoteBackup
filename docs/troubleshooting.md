@@ -18,6 +18,7 @@
 - [Remote Playing a Sequence](#remote-playing-a-sequence)
 - [Scheduled Backup - Remote(s) Failed](#scheduled-backup---remotes-failed)
 - [Settings Reset to Defaults](#settings-reset-to-defaults)
+- [Email Notifications Stopped After an FPP OS Upgrade](#email-notifications-stopped-after-an-fpp-os-upgrade)
 - [A USB/SSD Drive Shows Two Partitions](#a-usbssd-drive-shows-two-partitions)
 - [My Network Share Doesn't Show Up as a Destination / This Doesn't Work in Docker or a VM](#my-network-share-doesnt-show-up-as-a-destination--this-doesnt-work-in-docker-or-a-vm)
 
@@ -448,6 +449,45 @@ one if that's also broken. `data/logs/engine.log` and `data/logs/ajax.log` log a
 settings.json from ...` line naming which of the two it recovered from. Only if *both*
 backups are found broken at the same time does it fall back to plain defaults and persist
 those, rather than continuing to fail (and re-log the same warning) on every single request.
+
+[↑ Back to top](#troubleshooting)
+
+## Email Notifications Stopped After an FPP OS Upgrade
+
+Confirmed in the field: a Host that went through a full FPP OS re-image (not just a
+`fpp-update` git pull - `fppd.log` shows a `os-upgrade START/FINISH` line for something
+like `Pi64-10.5_2026-12.fppos`) can go completely quiet on email, with no error anywhere
+to point at. Right after that kind of upgrade, FPP also force-reinstalls every plugin it
+flagged as needing it (`Setting pluginReinstallNeededAfterOS changed from 1 to
+fpp-plugin-RemoteBackup` in `fppd.log`, followed by an uninstall/install pair in
+`fpp_plugin_manager.log`) - which looks alarming next to a "stopped getting emails"
+report, but is a red herring here. That reinstall's `data/settings.json` restore (see
+[Settings Reset to Defaults](#settings-reset-to-defaults) above) ran correctly and this
+plugin's own `emailNotify*` settings came back untouched.
+
+The real cause is one directory up the stack: FPP's outbound mail relay
+(exim4's actual smarthost configuration under `/etc/exim4`) is OS-level
+configuration, not data on persistent media. An OS re-image rebuilds `/etc` from the
+fresh image, so exim4 comes back unconfigured even though **FPP's own Settings > Email
+page still shows your `emailAddress`/`emailserver`/`emailpass`/etc. values** - those live
+in FPP's own settings, which did survive. The mismatch between "the settings are all
+still there" and "nothing arrives" is what makes this confusing: everything this plugin
+reads (`rb_send_status_email()` in `scripts/lib_common.sh`) looks correctly configured,
+because it is - the plugin just hands the message to the system `mail` command exactly
+like FPP's own Send Test Email button does, and that command accepts it locally
+regardless of whether exim4 can actually relay it anywhere afterward.
+
+**Fix:** on FPP's own Settings > Email page, click **Configure Email** again (even
+though every field already shows the right values), then **Send Test Email** to confirm
+it actually arrives. Re-clicking Configure Email is what re-applies those stored values
+into exim4's real relay config - simply having the correct values saved isn't enough by
+itself after a re-image.
+
+If Send Test Email already works and you're still not seeing run-summary emails from
+*this plugin specifically*, that's a different, simpler cause: `emailNotifyOutcome` on
+the Config page defaults to `failed_or_skipped`, so a fully clean run (every remote
+`rc=0`, nothing skipped) is working exactly as designed and intentionally doesn't send
+anything. Set it to `all` if you want an email after every run regardless of outcome.
 
 [↑ Back to top](#troubleshooting)
 
