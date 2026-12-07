@@ -5,6 +5,15 @@
 Notable fixes and changes, newest first (this plugin tracks `master` directly rather
 than tagging releases, so this is a running list rather than versioned entries):
 
+- **Documented:** a confirmed field incident where email notifications went silent
+  after a Host went through a full FPP OS re-image (not just a `fpp-update` git pull).
+  The plugin's own settings survived correctly (including `emailNotify*`), but FPP's
+  exim4 mail relay configuration lives under `/etc`, which an OS re-image rebuilds from
+  the fresh image - so FPP's Settings > Email page still showed the right values while
+  the underlying relay silently couldn't use them until "Configure Email" was clicked
+  again. New `docs/troubleshooting.md` entry: "Email Notifications Stopped After an FPP
+  OS Upgrade."
+
 - **Fixed:** a Scheduler-triggered backup could start while a clone to the secondary
   drive was already running, racing against `clone_backups.sh`'s own read of the same
   destination tree. `ajax.php`'s `start` action already refused this for a manual Dry
