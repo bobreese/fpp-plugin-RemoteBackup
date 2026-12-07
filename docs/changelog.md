@@ -5,6 +5,19 @@
 Notable fixes and changes, newest first (this plugin tracks `master` directly rather
 than tagging releases, so this is a running list rather than versioned entries):
 
+- **Fixed:** `probe_remotes.sh`'s remote discovery could auto-populate a remote with an
+  address that can never actually be reached from the Host. Confirmed in the field: a
+  remote dual-homed between its built-in eth0 (a private per-remote network driving its
+  own downstream Falcon controllers) and a USB dongle eth1 (the real LAN the Host
+  reaches it on) gets both addresses reported by FPP's `multiSyncSystems` API under the
+  same hostname. The old address-priority logic (real IPv4 > link-local > IPv6) scored
+  both the same and let whichever sorted first in FPP's own API response win, which in
+  the field was consistently the unreachable private-network address - forcing a manual
+  address fix on the Config page every time. Now scores an address that shares a subnet
+  with one of the Host's own interfaces above a merely-real IPv4 address, settling the
+  tie correctly regardless of which physical interface carries which address on the
+  remote side.
+
 - **Documented:** a confirmed field incident where email notifications went silent
   after a Host went through a full FPP OS re-image (not just a `fpp-update` git pull).
   The plugin's own settings survived correctly (including `emailNotify*`), but FPP's

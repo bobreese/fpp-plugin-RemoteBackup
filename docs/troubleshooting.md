@@ -2,6 +2,7 @@
 
 [← Back to README](../README.md)
 
+- [A Discovered Remote's Address Never Works](#a-discovered-remotes-address-never-works)
 - [SSH key failures](#ssh-key-failures)
   - [What the automatic key re-push can and can't fix, and the exit codes involved](#what-the-automatic-key-re-push-can-and-cant-fix-and-the-exit-codes-involved)
   - ["key push failed - click 'Push SSH Key' to retry with a password"](#key-push-failed---click-push-ssh-key-to-retry-with-a-password)
@@ -209,6 +210,34 @@ the key was ever copied to that remote by some other means. Fix: click **Push SS
 by hand - same as the automatic retry already tried, but worth confirming directly, and
 this is where you'd notice if the permissions themselves are the actual blocker rather
 than the key or password.
+
+[↑ Back to top](#troubleshooting)
+
+## A Discovered Remote's Address Never Works
+
+The Config page's auto-discovery (`scripts/probe_remotes.sh`) reads FPP's own
+MultiSync system list, which reports every address it has ever seen a given system at
+- not just one. A remote with a USB Ethernet dongle in addition to its built-in port
+(a common way to give a Falcon-controller-driving remote its own private output network
+on the built-in interface, separate from the home/show LAN on the dongle) genuinely has
+two real addresses, and both get reported under the same hostname. Confirmed in the
+field: discovery consistently picked the private output-network address instead of the
+reachable LAN one for some remotes, so a push/backup against that auto-filled address
+always failed (`Connection refused` or `Connection timed out` in `engine.log`,
+depending on whether anything on that private network even answers on port 22) - the
+Config page "saw" the remote, it just filled in an address that could never work,
+which looked indistinguishable from the remote not being discovered at all.
+
+This is now handled automatically: discovery scores an address that shares a subnet
+with one of the **Backup Host's own** interfaces above any other real (non-link-local)
+IPv4 address, so it reliably lands on the one actually reachable from here rather than
+whichever one happened to sort first in FPP's API response. If you're still seeing a
+remote populate with an obviously-wrong address after updating, or you're not sure
+which address is "right," check that address against the Host's own subnet (Config
+page's Host Info, or `ip addr` on the Host itself) - the one on the same subnet as the
+Host is always the correct choice regardless of which physical port it's on at either
+end. A remote that genuinely isn't reachable by any address FPP has ever seen it at
+still has to be added manually with its real LAN address.
 
 [↑ Back to top](#troubleshooting)
 
