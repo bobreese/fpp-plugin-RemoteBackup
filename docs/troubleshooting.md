@@ -307,7 +307,18 @@ To actually bring it back:
 
 ## Backup Space Insufficient
 
-Every real backup run (manual or scheduled) starts with a pre-flight check: an estimate
+**This section is about the primary backup (`run_backup.sh`).** The clone-to-secondary-
+drive feature (`clone_backups.sh`) has its own, simpler version of the same idea: a
+dry-run estimate against the secondary drive's current free space before starting,
+refusing immediately with the estimated-vs-available byte counts if it won't fit. There's
+no popup with Start Anyway/Replace Destination/Use Failover buttons for this one - a
+refusal just shows up as a normal clone failure (`state: "error"`, with the reason in
+`errorDetail`) wherever the Status page already shows clone status, the same as any
+other clone error. The fix there is straightforward: free up space on the secondary
+drive, or use a larger one.
+
+Everything below is specific to the primary backup. Every real backup run (manual or
+scheduled) starts with a pre-flight check: an estimate
 of the total transfer size across every selected remote, compared against the
 destination's free space right at that moment - the same `rsync --dry-run` pass a
 regular Dry Run does, so it correctly credits files that already exist on the

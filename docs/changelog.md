@@ -5,6 +5,16 @@
 Notable fixes and changes, newest first (this plugin tracks `master` directly rather
 than tagging releases, so this is a running list rather than versioned entries):
 
+- **Fixed:** `clone_backups.sh` had no pre-flight free-space check before mirroring the
+  primary destination to the secondary drive, unlike `run_backup.sh`'s primary backup,
+  which already estimates the transfer and refuses fast if it won't fit. Confirmed in
+  the field: a clone whose secondary drive had been outgrown ran for 19 minutes before
+  dying mid-file with rsync's "No space left on device" (exit 11), instead of failing
+  in seconds with a clear reason. `clone_backups.sh` now does a dry-run estimate against
+  the secondary drive's current free space before starting, and refuses with the
+  estimated-vs-available byte counts if it won't fit - verified against both an
+  undersized and an adequately-sized destination.
+
 - **Fixed:** `probe_remotes.sh`'s remote discovery could auto-populate a remote with an
   address that can never actually be reached from the Host. Confirmed in the field: a
   remote dual-homed between its built-in eth0 (a private per-remote network driving its
