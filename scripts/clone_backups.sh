@@ -90,6 +90,35 @@ case "$DEST_REAL" in
         ;;
 esac
 
+# --- Pre-flight space check ------------------------------------------------
+# Estimates the transfer with a dry run (same --delete/--exclude flags as the
+# real transfer below, so the estimate reflects exactly what it would need)
+# and compares it to the secondary drive's current free space, before
+# committing to what can be a long-running transfer. A real, confirmed field
+# case without this: a clone that doesn't fit just runs for however long it
+# manages to get before dying mid-file with rsync's "No space left on
+# device" (exit 11) - in the field that was 19 minutes into a run that could
+# never have succeeded. run_backup.sh already has the equivalent guard for
+# the primary backup (see its own "Pre-flight space check" comment); this is
+# the same idea for the clone, just simpler - a single recursive dry-run
+# against one destination root instead of run_backup.sh's per-remote
+# estimate loop, since a clone is always one whole-tree mirror, not a set of
+# independent per-remote transfers.
+rb_log "CLONE: estimating transfer size before starting"
+ESTIMATE_OUT=$(mktemp "${DATA_DIR}/tmp_clone_estimate_XXXXXX")
+rsync -a -n --stats --delete --exclude=/lost+found "${DEST_ROOT}/" "${SECONDARY_MOUNT}/" > "$ESTIMATE_OUT" 2>&1
+ESTIMATE_TOTAL=$(rb_parse_rsync_bytes "$(grep -m1 '^Total transferred file size:' "$ESTIMATE_OUT" | grep -oE '[0-9][0-9,]*(\.[0-9]+)?[KMGT]?' | head -1)")
+rm -f "$ESTIMATE_OUT"
+[ -z "$ESTIMATE_TOTAL" ] && ESTIMATE_TOTAL=0
+
+AVAILABLE_NOW=$(df -B1 --output=avail "$SECONDARY_MOUNT" 2>/dev/null | tail -1 | tr -d ' ')
+[ -z "$AVAILABLE_NOW" ] && AVAILABLE_NOW=0
+
+if [ "$ESTIMATE_TOTAL" -gt "$AVAILABLE_NOW" ]; then
+    fail "estimated transfer (~$(rb_human_bytes "$ESTIMATE_TOTAL")) exceeds free space on secondary drive '$SECONDARY_MOUNT' (~$(rb_human_bytes "$AVAILABLE_NOW") available). Free up space on it, or use a larger drive, before cloning."
+fi
+rb_log "CLONE: estimate ~$(rb_human_bytes "$ESTIMATE_TOTAL") needed, ~$(rb_human_bytes "$AVAILABLE_NOW") available on $SECONDARY_MOUNT - proceeding"
+
 echo '{"active": true}' > "$CLONE_ACTIVE_FILE"
 echo $$ > "$CLONE_PID_FILE"
 rb_log "CLONE starting: $DEST_ROOT -> $SECONDARY_MOUNT (runId=$RUN_ID)"
